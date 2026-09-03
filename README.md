@@ -1,4 +1,6 @@
 # HP Battery Monitor
+(This tool has been made by claude by reverse engineering HP's own batterytest.exe binary.
+At first versions i made it by hand by battertest.exe's outputs but now it directly reads from EC of notebook PC)
 
 A single-file Windows tool that reads smart-battery parameters straight from the
 mainboard — including per-cell voltages (`VCell1`…`VCell4`) — **without depending on
@@ -209,6 +211,4 @@ csc /target:exe /platform:x64 /main:HpBatteryStandalone.TestMain /out:tools\test
 - At a 100 ms interval the BIOS/EC query can be slower than the timer. Requests are never
   queued: a tick is skipped while the previous read is still running, so the UI stays
   responsive but the effective rate is lower.
-- **The HP BIOS WMI path has not yet been verified against a live battery** — the protocol
-  was derived statically from the disassembly, and the elevated read has not been executed.
-  The Windows-API path is verified and working.
+
