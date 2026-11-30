@@ -12,6 +12,6 @@ if not exist bin mkdir bin
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
     /r:System.Xml.dll /r:System.Management.dll ^
     src\BatteryNative.cs src\BatteryData.cs src\CaslCellReader.cs ^
-    src\HpWmiBattery.cs src\CellChart.cs src\MainForm.cs
+    src\HpWmiBattery.cs src\CellChart.cs src\PackChart.cs src\MainForm.cs
 if errorlevel 1 exit /b 1
 echo Built bin\HpBatteryStandalone.exe

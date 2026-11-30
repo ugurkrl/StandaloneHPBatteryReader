@@ -14,7 +14,8 @@ namespace HpBatteryStandalone
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             var f = new MainForm();
-            var t = new Timer { Interval = 2500 };
+            int delay = args.Length > 1 ? int.Parse(args[1]) : 2500;
+            var t = new Timer { Interval = delay };
             t.Tick += (s, e) =>
             {
                 t.Stop();

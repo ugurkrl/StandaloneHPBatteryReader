@@ -41,16 +41,6 @@ namespace HpBatteryStandalone
             }
             active[0] = active[1] = active[2] = true;
 
-            // Suzgec dogrulamasi: normal -> bozuk -> normal dizisi Add() uzerinden
-            // gecirilir; bozuk deger grafige islenmemelidir.
-            if (args.Length > 2 && args[2] == "glitch")
-            {
-                chart.Add(new ushort[] { 3770, 3766, 3772, 0 });
-                chart.Add(new ushort[] { 1000, 3765, 4200, 0 });   // gecersiz
-                chart.Add(new ushort[] { 3769, 3767, 3771, 0 });
-                Console.WriteLine("elenen olcum sayisi = " + chart.RejectedCount);
-            }
-
             using (var bmp = new Bitmap(chart.Width, chart.Height))
             {
                 chart.DrawToBitmap(bmp, new Rectangle(0, 0, chart.Width, chart.Height));

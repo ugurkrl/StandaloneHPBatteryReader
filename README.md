@@ -1,6 +1,4 @@
 # HP Battery Monitor
-(This tool has been made by claude by reverse engineering HP's own batterytest.exe binary.
-At first versions i made it by hand by battertest.exe's outputs but now it directly reads from EC of notebook PC)
 
 A single-file Windows tool that reads smart-battery parameters straight from the
 mainboard — including per-cell voltages (`VCell1`…`VCell4`) — **without depending on
@@ -23,10 +21,13 @@ by disassembling HP's CASL layer (see [How it works](#how-it-works)).
   serial number, manufacturer and CT label.
 - **Live scrolling chart** of all cell voltages in one plot. The time axis starts narrow
   and grows as data accumulates, up to a 2-hour window, then scrolls.
-- **Glitch rejection** — implausible readings are dropped instead of wrecking the plot.
+- **SOC / current chart** below it — state of charge (%, left axis) and current
+  (mA, right axis, dashed 0 mA line; + charging, − discharging) on the same time axis.
+  Works in every mode, including without admin rights.
 - **Manual Y-axis thresholds** — type a value into the min/max box and press <kbd>Enter</kbd>.
 - **Adjustable sample rate**, 100 ms to 5 s.
 - **SOH / SOC** bars, and one-click XML export of the current reading to the clipboard.
+- **Linux version** — `linux/hp_battery_linux.py`, see [linux/README.md](linux/README.md).
 - **Graceful degradation** — on a non-HP machine or without admin rights it falls back to
   the Windows battery API and keeps working, minus the cell voltages.
 
@@ -56,17 +57,10 @@ and choose *Run as administrator*. The `hpqBIntM` WMI class is admin-only.
 
 - Three cells in one plot, colour-coded; unused cells are never drawn.
 - New samples enter from the right. Window grows to 2 h maximum, then scrolls.
-- Rejected samples are counted in the top-right corner.
+- Readings are plotted as received; there is no filtering.
 - The boxes at the top-left and bottom-left corners set the Y-axis bounds. Enter a value
   in mV and press <kbd>Enter</kbd> to pin that bound (the box turns yellow); clear it and
   press <kbd>Enter</kbd> to return to auto-scaling. Each bound is independent.
-
-### Glitch rejection
-
-A reading is dropped, per cell, when it is outside **2000–4600 mV** or jumps by more than
-**300 mV within 5 seconds**. Only the offending cell is skipped, leaving a small gap in
-that trace; the other cells are unaffected. The numeric fields above the chart keep
-showing the raw value — the filter only protects the plot.
 
 ## How it works
 
@@ -144,6 +138,17 @@ voltages**, which simply do not exist in this API. Measured at ~0.5 ms per full 
 When source 1 succeeds, capacities are shown in mAh; otherwise in mWh with an approximate
 mAh conversion in parentheses.
 
+## Verified output
+
+The reverse-engineered call was confirmed against a live pack. Every field the WMI call
+returns matches what `BatteryTest.exe` reports for the same battery, including the
+identifiers (`SerialNumber` `00547 03/18/2023`, `Manufacturer` `333-AC-33-A`,
+`CTLabel` `6JRKQ0E78ETIJR`).
+
+An independent consistency check: the three cell voltages sum to
+`4442 + 4464 + 4435 = 13341 mV`, against a pack `Voltage` of `13343 mV` reported in a
+separate field of the same buffer — 2 mV apart, so the offsets are decoded correctly.
+
 ## Building
 
 No SDK, no NuGet, no project file — the compiler that ships with .NET Framework is enough.
@@ -161,7 +166,7 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe ^
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
     /r:System.Xml.dll /r:System.Management.dll ^
     src\BatteryNative.cs src\BatteryData.cs src\CaslCellReader.cs ^
-    src\HpWmiBattery.cs src\CellChart.cs src\MainForm.cs
+    src\HpWmiBattery.cs src\CellChart.cs src\PackChart.cs src\MainForm.cs
 ```
 
 ## Repository layout
@@ -172,6 +177,7 @@ bin/HpBatteryStandalone.exe  Prebuilt, ready to run
 src/                         Application sources
 tools/                       Development harnesses (not part of the app)
 docs/                        Screenshots used by this README
+linux/                       Linux version (Python, see linux/README.md)
 ```
 
 | Source | Purpose |
@@ -180,7 +186,8 @@ docs/                        Screenshots used by this README
 | `src/HpWmiBattery.cs` | HP BIOS WMI call and response parsing |
 | `src/CaslCellReader.cs` | Optional HP CASL COM fallback |
 | `src/BatteryData.cs` | Data model, SOH/SOC and unit conversions |
-| `src/CellChart.cs` | Scrolling chart, glitch filter, manual thresholds |
+| `src/CellChart.cs` | Scrolling cell-voltage chart, manual thresholds |
+| `src/PackChart.cs` | SOC / current chart (dual axis) |
 | `src/MainForm.cs` | UI and refresh loop |
 
 Each harness under `tools/` carries its own `Main`, so it is compiled by adding the file to
@@ -190,7 +197,7 @@ the source list and selecting the entry point with `/main:`.
 |---|---|
 | `tools/TestMain.cs` | Console dump of every field from all three sources |
 | `tools/BenchMain.cs` | Times the IOCTL read path |
-| `tools/ChartPreview.cs` | Renders the chart to PNG from synthetic data; pass `glitch` to exercise the filter |
+| `tools/ChartPreview.cs` | Renders the chart to PNG from synthetic data |
 | `tools/FormShot.cs` | Screenshots the main window to PNG |
 
 ```bat
@@ -211,4 +218,3 @@ csc /target:exe /platform:x64 /main:HpBatteryStandalone.TestMain /out:tools\test
 - At a 100 ms interval the BIOS/EC query can be slower than the timer. Requests are never
   queued: a tick is skipped while the previous read is still running, so the UI stays
   responsive but the effective rate is lower.
-

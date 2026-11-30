@@ -32,15 +32,6 @@ namespace HpBatteryStandalone
         private const int RoundMv = 20;      // eksen sinirlarinin yuvarlanmasi
         private static readonly TimeSpan MinWindow = TimeSpan.FromSeconds(10);
 
-        // --- Gecersiz veri suzgeci ------------------------------------------
-        // Li-ion hucre gerilimi bu araligin disina cikmaz; disari dusen degerler
-        // olcum/aktarim hatasidir (ornegin EC mesgulken gelen 0 veya 1000 mV).
-        private const int PlausibleMinMv = 2000;
-        private const int PlausibleMaxMv = 4600;
-        // Kisa surede bu kadar buyuk bir sicrama fiziksel degildir.
-        private const int MaxJumpMv = 300;
-        private static readonly TimeSpan JumpWindow = TimeSpan.FromSeconds(5);
-
         private struct Sample
         {
             public DateTime Time;
@@ -80,17 +71,10 @@ namespace HpBatteryStandalone
         private readonly List<Sample> _samples = new List<Sample>();
         private readonly bool[] _active = new bool[CellCount];
 
-        // Suzgec durumu: hucre basina son gecerli deger ve zamani.
-        private readonly ushort[] _lastGood = new ushort[CellCount];
-        private readonly DateTime[] _lastGoodTime = new DateTime[CellCount];
-
         private readonly TextBox _maxBox = new TextBox();
         private readonly TextBox _minBox = new TextBox();
         private int? _manualMin;
         private int? _manualMax;
-
-        /// <summary>Suzgecin eledigi olcum sayisi (arayuzde gosterilir).</summary>
-        internal int RejectedCount { get; private set; }
 
         internal CellChart()
         {
@@ -173,50 +157,24 @@ namespace HpBatteryStandalone
             {
                 ushort v = cells[i];
 
-                // 0 = bu pakette olmayan hucre; suzgece takilmaz, cizilmez.
+                // 0 = bu pakette olmayan hucre; cizilmez.
                 if (v == 0)
                 {
                     s.Set(i, 0);
                     continue;
                 }
 
-                if (!IsPlausible(i, v, now))
-                {
-                    RejectedCount++;
-                    s.Set(i, 0);
-                    continue;
-                }
-
                 s.Set(i, v);
-                _lastGood[i] = v;
-                _lastGoodTime[i] = now;
                 _active[i] = true;
                 any = true;
             }
 
             if (!any && _samples.Count == 0)
-                return;   // hic gecerli veri yoksa bos ornek biriktirme
+                return;   // hic veri yoksa bos ornek biriktirme
 
             _samples.Add(s);
             Prune();
             Invalidate();
-        }
-
-        private bool IsPlausible(int cell, ushort v, DateTime now)
-        {
-            if (v < PlausibleMinMv || v > PlausibleMaxMv)
-                return false;
-
-            // Son gecerli deger yoksa mutlak aralik testi yeterli.
-            if (_lastGood[cell] == 0)
-                return true;
-
-            // Uzun bir aradan sonra buyuk degisim mesru olabilir; hiz testini
-            // yalnizca yakin gecmisteki olcumlere uygula.
-            if (now - _lastGoodTime[cell] > JumpWindow)
-                return true;
-
-            return Math.Abs(v - _lastGood[cell]) <= MaxJumpMv;
         }
 
         /// <summary>
@@ -254,8 +212,6 @@ namespace HpBatteryStandalone
         {
             _samples.Clear();
             Array.Clear(_active, 0, _active.Length);
-            Array.Clear(_lastGood, 0, _lastGood.Length);
-            RejectedCount = 0;
             Invalidate();
         }
 
@@ -461,7 +417,7 @@ namespace HpBatteryStandalone
                 if (!_active[c]) continue;
                 ushort v = last.Get(c);
                 string text = "Cell " + (c + 1) + ": " +
-                              (v > 0 ? v + " mV" : _lastGood[c] + " mV");
+                              (v > 0 ? v + " mV" : "-");
                 Size sz = TextRenderer.MeasureText(text, Font);
                 using (var b = new SolidBrush(CellColors[c]))
                     g.FillRectangle(b, x, 8, 10, 10);
@@ -469,13 +425,6 @@ namespace HpBatteryStandalone
                 x += 14 + sz.Width + 16;
             }
 
-            if (RejectedCount > 0)
-            {
-                string note = RejectedCount + " gecersiz olcum elendi";
-                int w = TextRenderer.MeasureText(note, Font).Width;
-                TextRenderer.DrawText(g, note, Font,
-                    new Point(Math.Max(x, plot.Right - w), 6), Color.FromArgb(150, 60, 0));
-            }
         }
     }
 }

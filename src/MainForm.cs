@@ -23,6 +23,7 @@ namespace HpBatteryStandalone
         private readonly Button _elevate = new Button();
         private readonly ComboBox _intervalSelect = new ComboBox();
         private readonly CellChart _chart = new CellChart();
+        private readonly PackChart _packChart = new PackChart();
 
         private List<string> _paths = new List<string>();
         private BatteryData _last;
@@ -37,8 +38,8 @@ namespace HpBatteryStandalone
         internal MainForm()
         {
             Text = "HP Batarya Izleyici (bagimsiz)";
-            ClientSize = new Size(820, 790);
-            MinimumSize = new Size(760, 700);
+            ClientSize = new Size(820, 950);
+            MinimumSize = new Size(760, 860);
             Font = new Font("Segoe UI", 9f);
             StartPosition = FormStartPosition.CenterScreen;
 
@@ -138,6 +139,8 @@ namespace HpBatteryStandalone
 
             _chart.Dock = DockStyle.Bottom;
             _chart.Height = 230;
+            _packChart.Dock = DockStyle.Bottom;
+            _packChart.Height = 170;
 
             var bars = new TableLayoutPanel
             {
@@ -166,6 +169,7 @@ namespace HpBatteryStandalone
 
             Controls.Add(grid);
             Controls.Add(_chart);   // bars'tan once eklenir ki grafik onun ustunde kalsin
+            Controls.Add(_packChart);   // hucre grafiginin altinda, cubuklarin ustunde
             Controls.Add(bars);
             Controls.Add(top);
         }
@@ -382,7 +386,14 @@ namespace HpBatteryStandalone
                     d.CellVoltages[i].HasValue ? d.CellVoltages[i].Value + " mV" : "yok");
 
             if (hp != null)
+            {
                 _chart.Add(hp.CellVoltages);
+                _packChart.Add(Pct(hp.RemainingCapacity, hp.FullChargeCapacity), hp.Current);
+            }
+            else
+            {
+                _packChart.Add(d.StateOfCharge, d.CurrentMilliamps);
+            }
 
             Set("Serial Number", d.SerialNumber ?? "-");
             Set("Manufacturer", d.Manufacturer ?? "-");
