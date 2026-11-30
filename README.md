@@ -1,8 +1,11 @@
 # HP Battery Monitor
 
-A single-file Windows tool that reads smart-battery parameters straight from the
-mainboard — including per-cell voltages (`VCell1`…`VCell4`) — **without depending on
-HP's `BatteryTest.exe` or any installed HP software**.
+A single-file tool for **Windows and Linux** that reads smart-battery parameters straight
+from the mainboard — including per-cell voltages (`VCell1`…`VCell4`) — **without depending
+on HP's `BatteryTest.exe` or any installed HP software**.
+
+- **Windows:** `bin/HpBatteryStandalone.exe` (.NET Framework, nothing to install)
+- **Linux:** `linux/hp_battery_linux.py` (Python 3, see [linux/README.md](linux/README.md))
 
 ![Main window](docs/screenshot.png)
 
@@ -27,40 +30,73 @@ by disassembling HP's CASL layer (see [How it works](#how-it-works)).
 - **Manual Y-axis thresholds** — type a value into the min/max box and press <kbd>Enter</kbd>.
 - **Adjustable sample rate**, 100 ms to 5 s.
 - **SOH / SOC** bars, and one-click XML export of the current reading to the clipboard.
-- **Linux version** — `linux/hp_battery_linux.py`, see [linux/README.md](linux/README.md).
+- **Linux version** with the same data, both charts and a console mode — see
+  [Linux](#linux).
 - **Graceful degradation** — on a non-HP machine or without admin rights it falls back to
   the Windows battery API and keeps working, minus the cell voltages.
 
 ## Requirements
 
-| | |
-|---|---|
-| OS | Windows 10 / 11, 64-bit |
-| Runtime | .NET Framework 4.x — ships with Windows, nothing to install |
-| For cell voltages | An HP machine **and** administrator rights |
+| | Windows | Linux |
+|---|---|---|
+| OS | Windows 10 / 11, 64-bit | Any distribution with `/sys/class/power_supply` |
+| Runtime | .NET Framework 4.x — ships with Windows | Python 3.6+, `tkinter` for the GUI |
+| For cell voltages | An HP machine **and** administrator rights | An HP machine, root **and** the `acpi_call` module |
 
-No installer, no DLLs, no HP software. Copy `HpBatteryStandalone.exe` anywhere and run it.
+No installer, no DLLs, no HP software. On Windows copy `HpBatteryStandalone.exe` anywhere
+and run it; on Linux copy the `linux/` folder.
 
 ## Usage
 
-Run the executable normally and you get capacity, voltage, current, SOH and SOC. Cell
-voltages will read `yok` (none) and the chart stays empty — that data is not exposed by
+Run the executable normally and you get capacity, voltage, current, SOH and SOC, plus the
+SOC / current chart. Cell voltages will read `yok` (none) and the cell chart stays empty — that data is not exposed by
 the Windows battery API.
 
 For the full data set, run it **as administrator**: either press the
 *"Yonetici olarak yeniden baslat"* button in the toolbar, or right-click the executable
 and choose *Run as administrator*. The `hpqBIntM` WMI class is admin-only.
 
-### Chart
+### Charts
+
+The window has two live charts sharing the same time axis: new samples enter from the
+right, the window grows to 2 h maximum, then scrolls. Readings are plotted as received;
+there is no filtering.
+
+**Cell voltages**
 
 ![Cell voltage chart](docs/chart.png)
 
 - Three cells in one plot, colour-coded; unused cells are never drawn.
-- New samples enter from the right. Window grows to 2 h maximum, then scrolls.
-- Readings are plotted as received; there is no filtering.
 - The boxes at the top-left and bottom-left corners set the Y-axis bounds. Enter a value
   in mV and press <kbd>Enter</kbd> to pin that bound (the box turns yellow); clear it and
   press <kbd>Enter</kbd> to return to auto-scaling. Each bound is independent.
+
+**SOC and current**
+
+![SOC and current chart](docs/soc_chart.png)
+
+- SOC in % on the left axis (blue), auto-scaled but never outside 0–100 %.
+- Pack current in mA on the right axis (red). The dashed line is 0 mA: above it the pack
+  is charging, below it discharging.
+- In HP mode SOC is `RemainingCapacity / FullChargeCapacity`, the same value as the SOC
+  bar; otherwise it comes from the Windows battery API (Linux: sysfs).
+
+## Linux
+
+```bash
+cd linux
+python3 -c "import tkinter" || sudo apt install python3-tk     # GUI only
+sudo apt install acpi-call-dkms && sudo modprobe acpi_call      # cell voltages only
+sudo ./hp_battery_linux.py            # GUI
+sudo ./hp_battery_linux.py --once     # one reading as text (also --json, --watch 1)
+```
+
+Without root it still runs, reading `/sys/class/power_supply` (no cell voltages). With
+root and `acpi_call` it issues the same HP BIOS WMI battery-info call as the Windows
+version by invoking the BIOS's ACPI `WMxx` method directly. `acpi_call` truncates the reply
+at 256 characters, so serial number, manufacturer and CT label usually come from sysfs
+instead. Installation for other distributions, how it works and troubleshooting are in
+[linux/README.md](linux/README.md) (Turkish).
 
 ## How it works
 
@@ -197,8 +233,8 @@ the source list and selecting the entry point with `/main:`.
 |---|---|
 | `tools/TestMain.cs` | Console dump of every field from all three sources |
 | `tools/BenchMain.cs` | Times the IOCTL read path |
-| `tools/ChartPreview.cs` | Renders the chart to PNG from synthetic data |
-| `tools/FormShot.cs` | Screenshots the main window to PNG |
+| `tools/ChartPreview.cs` | Renders the cell chart to PNG from synthetic data |
+| `tools/FormShot.cs` | Screenshots the main window to PNG (`formshot.exe <out.png> [delayMs]`) |
 
 ```bat
 csc /target:exe /platform:x64 /main:HpBatteryStandalone.TestMain /out:tools\test.exe ^
@@ -209,8 +245,10 @@ csc /target:exe /platform:x64 /main:HpBatteryStandalone.TestMain /out:tools\test
 
 ## Limitations
 
-- Cell voltages require an HP machine **and** administrator rights. Elsewhere the tool
-  falls back to the Windows API rather than failing.
+- Cell voltages require an HP machine **and** administrator rights (Linux: root +
+  `acpi_call`). Elsewhere the tool falls back to the OS battery API rather than failing.
+- The Linux HP WMI path uses the same protocol as the verified Windows call, but has seen
+  far less testing.
 - On some models the ACPI tables do not report cycle count or temperature; those values
   then only come from the HP BIOS WMI path.
 - In Windows-API mode the serial number may be a placeholder such as `SerialNumber` —
