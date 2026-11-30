@@ -27,6 +27,12 @@ namespace HpBatteryStandalone
     ///   0x1C char[16] SerialNumber     0x2C char[18] Manufacturer
     ///   0x3E char[16] CTLabel
     ///
+    /// Asagidaki alanlar CASL'in XML'inde yok; tek bir pakette (bq40z50) ham
+    /// yanit dokulerek bulundu, dogrulanmis ama baska paketlerde denenmemis:
+    ///   0x4F char[7] DeviceName (yakit gostergesi IC, ornek "bq40z50")
+    ///   0x56 char[4] DeviceChemistry (ornek "LION")
+    ///   0x5C u16 ManufactureDate, SBS bicimi: (yil-1980)*512 + ay*32 + gun
+    ///
     /// hpqBIntM yalnizca yonetici haklariyla acilir; haklar yoksa "Access denied" doner.
     /// </summary>
     internal static class HpWmiBattery
@@ -52,6 +58,9 @@ namespace HpBatteryStandalone
             public string SerialNumber;
             public string Manufacturer;
             public string CTLabel;
+            public string DeviceName;            // yakit gostergesi IC
+            public string Chemistry;
+            public DateTime? ManufactureDate;
         }
 
         /// <summary>Yonetici haklari var mi?</summary>
@@ -186,7 +195,22 @@ namespace HpBatteryStandalone
             };
             for (int i = 0; i < 4; i++)
                 r.CellVoltages[i] = U16(b, 0x14 + i * 2);
+            if (b.Length >= 0x5E)
+            {
+                r.DeviceName = Str(b, 0x4F, 7);
+                r.Chemistry = Str(b, 0x56, 4);
+                r.ManufactureDate = SbsDate(U16(b, 0x5C));
+            }
             return r;
+        }
+
+        /// <summary>SBS ManufactureDate: bit 15..9 yil-1980, 8..5 ay, 4..0 gun.</summary>
+        private static DateTime? SbsDate(ushort v)
+        {
+            int year = 1980 + (v >> 9), month = (v >> 5) & 0x0F, day = v & 0x1F;
+            if (month < 1 || month > 12 || day < 1 || day > DateTime.DaysInMonth(year, month))
+                return null;
+            return new DateTime(year, month, day);
         }
 
         private static ushort U16(byte[] b, int off)
@@ -198,7 +222,11 @@ namespace HpBatteryStandalone
         {
             int end = off;
             while (end < off + len && b[end] != 0) end++;
-            return Encoding.ASCII.GetString(b, off, end - off).Trim();
+            string s = Encoding.ASCII.GetString(b, off, end - off).Trim();
+            // Yazdirilamayan karakter varsa alan bu pakette bos/farkli demektir.
+            foreach (char c in s)
+                if (c < 32 || c > 126) return "";
+            return s;
         }
     }
 }

@@ -201,6 +201,17 @@ def hp_wmi_query(battery_index=0):
     return parse_hp(raw[8:])
 
 
+def sbs_date(b, off):
+    """SBS ManufactureDate: bit 15..9 yil-1980, 8..5 ay, 4..0 gun."""
+    if len(b) < off + 2:
+        return None
+    v = struct.unpack_from("<H", b, off)[0]
+    y, m, d = 1980 + (v >> 9), (v >> 5) & 0x0F, v & 0x1F
+    if not (1 <= m <= 12 and 1 <= d <= 31):
+        return None
+    return "%04d-%02d-%02d" % (y, m, d)
+
+
 def parse_hp(b):
     """128 baytlik yanit; yerlesim src/HpWmiBattery.cs ile birebir ayni."""
     u = lambda off: struct.unpack_from("<H", b, off)[0]
@@ -208,7 +219,8 @@ def parse_hp(b):
     def s(off, n):
         if len(b) < off + n:
             return None   # kesik yanit; sysfs degeri korunur
-        return b[off:off + n].split(b"\x00")[0].decode("ascii", "replace").strip()
+        v = b[off:off + n].split(b"\x00")[0].decode("ascii", "replace").strip()
+        return v if v and all(32 <= ord(c) < 127 for c in v) else None
 
     d = {
         "design": u(0x00), "full": u(0x02), "remaining": u(0x04),
@@ -217,6 +229,10 @@ def parse_hp(b):
         "design_voltage_mv": u(0x10), "status_word": u(0x12),
         "cells_mv": [u(0x14 + 2 * i) for i in range(4)],
         "serial": s(0x1C, 16), "manufacturer": s(0x2C, 18), "ct_label": s(0x3E, 16),
+        # Tek bir pakette (bq40z50) ham yanit dokulerek bulundu; acpi_call yaniti
+        # kestigi icin Linux'ta genelde gelmez.
+        "gauge_ic": s(0x4F, 7), "technology": s(0x56, 4),
+        "manufacture_date": sbs_date(b, 0x5C),
     }
     return {k: v for k, v in d.items() if v is not None}
 
@@ -259,6 +275,8 @@ FIELDS = [
     ("Sicaklik", "temperature_c", "C"), ("Max hata", "max_error", "%"),
     ("Durum kelimesi", "status_word", ""), ("Seri no", "serial", ""),
     ("Uretici", "manufacturer", ""), ("Model", "model", ""), ("CT etiketi", "ct_label", ""),
+    ("Kimya", "technology", ""), ("Yakit gostergesi IC", "gauge_ic", ""),
+    ("Uretim tarihi", "manufacture_date", ""),
 ]
 
 
@@ -311,7 +329,7 @@ def run_gui(reader, batteries):
     labels = {}
     names = [f[0] for f in FIELDS] + ["VCell%d" % i for i in range(1, 5)]
     for i, n in enumerate(names):
-        r, c = i % 11, (i // 11) * 2
+        r, c = i % 13, (i // 13) * 2
         ttk.Label(grid, text=n + ":").grid(row=r, column=c, sticky="w", padx=(0, 8))
         labels[n] = ttk.Label(grid, text="-", width=28)
         labels[n].grid(row=r, column=c + 1, sticky="w")

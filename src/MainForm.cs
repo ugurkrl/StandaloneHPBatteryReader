@@ -38,8 +38,8 @@ namespace HpBatteryStandalone
         internal MainForm()
         {
             Text = "HP Batarya Izleyici (bagimsiz)";
-            ClientSize = new Size(820, 950);
-            MinimumSize = new Size(760, 860);
+            ClientSize = new Size(820, 975);
+            MinimumSize = new Size(760, 885);
             Font = new Font("Segoe UI", 9f);
             StartPosition = FormStartPosition.CenterScreen;
 
@@ -115,13 +115,14 @@ namespace HpBatteryStandalone
             string[] left =
             {
                 "Design Capacity", "Full Charge Capacity", "Remaining Capacity", "Max Error",
-                "Cycle Count", "Temperature", "Voltage", "Current", "Design Voltage", "Kalan sure"
+                "Cycle Count", "Temperature", "Voltage", "Current", "Design Voltage", "Kalan sure",
+                "Gauge IC"
             };
             string[] right =
             {
                 "Cell Voltage 1", "Cell Voltage 2", "Cell Voltage 3", "Cell Voltage 4",
                 "Serial Number", "Manufacturer", "CT Label", "Chemistry",
-                "Status Word", "Pack Status"
+                "Status Word", "Pack Status", "Manufacture Date"
             };
 
             // Satirlar icerige gore boyutlanir, artan bos alan en alta birakilir;
@@ -322,6 +323,9 @@ namespace HpBatteryStandalone
                     d.CellSource = "HP BIOS WMI (hpqBIntM / Command=1, CommandType=7)";
                     if (!string.IsNullOrEmpty(raw.SerialNumber)) d.SerialNumber = raw.SerialNumber;
                     if (!string.IsNullOrEmpty(raw.Manufacturer)) d.Manufacturer = raw.Manufacturer;
+                    if (string.IsNullOrEmpty(d.Chemistry) && !string.IsNullOrEmpty(raw.Chemistry))
+                        d.Chemistry = raw.Chemistry;
+                    if (raw.ManufactureDate.HasValue) d.ManufactureDate = raw.ManufactureDate;
                     return;
                 }
                 _hpBlocked = true;
@@ -399,6 +403,9 @@ namespace HpBatteryStandalone
             Set("Manufacturer", d.Manufacturer ?? "-");
             Set("Chemistry", string.IsNullOrEmpty(d.Chemistry) ? "-" : d.Chemistry);
             Set("Pack Status", d.PowerStateText);
+            Set("Gauge IC", hp != null && !string.IsNullOrEmpty(hp.DeviceName) ? hp.DeviceName : "yok");
+            Set("Manufacture Date", d.ManufactureDate.HasValue
+                ? d.ManufactureDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "yok");
 
             if (d.CellSource != null)
                 SetStatus("Kaynak: " + d.CellSource, false);
@@ -498,6 +505,7 @@ namespace HpBatteryStandalone
                 sb.AppendLine("  <SerialNumber>" + hp.SerialNumber + "</SerialNumber>");
                 sb.AppendLine("  <Manufacturer>" + hp.Manufacturer + "</Manufacturer>");
                 sb.AppendLine("  <CTLabel>" + hp.CTLabel + "</CTLabel>");
+                sb.AppendLine("  <DeviceName>" + (hp.DeviceName ?? "") + "</DeviceName>");
             }
             else
             {
@@ -513,6 +521,9 @@ namespace HpBatteryStandalone
                 sb.AppendLine("  <Manufacturer>" + (_last.Manufacturer ?? "") + "</Manufacturer>");
             }
             sb.AppendLine("  <Chemistry>" + (_last.Chemistry ?? "") + "</Chemistry>");
+            sb.AppendLine("  <ManufactureDate>" + (_last.ManufactureDate.HasValue
+                ? _last.ManufactureDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "") +
+                "</ManufactureDate>");
             sb.AppendLine("  <PowerState>" + _last.PowerStateText + "</PowerState>");
             sb.AppendLine("</BatteryInfo>");
             try

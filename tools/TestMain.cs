@@ -25,7 +25,8 @@ namespace HpBatteryStandalone
                         " V=" + hp.Voltage + " I=" + hp.Current + " Vdes=" + hp.DesignVoltage +
                         " Status=" + hp.StatusWord);
                     Console.WriteLine("  [HP] cells=" + string.Join(",", Array.ConvertAll(hp.CellVoltages, x => x.ToString())) +
-                        " serial='" + hp.SerialNumber + "' manuf='" + hp.Manufacturer + "' ct='" + hp.CTLabel + "'");
+                        " serial='" + hp.SerialNumber + "' manuf='" + hp.Manufacturer + "' ct='" + hp.CTLabel + "'" +
+                        " ic='" + hp.DeviceName + "' chem='" + hp.Chemistry + "' mfg=" + hp.ManufactureDate);
                 }
                 else
                 {

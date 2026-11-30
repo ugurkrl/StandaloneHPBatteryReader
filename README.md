@@ -21,7 +21,7 @@ by disassembling HP's CASL layer (see [How it works](#how-it-works)).
 
 - **Per-cell voltages** (`VCell1`…`VCell4`) plus design/full-charge/remaining capacity,
   max error, cycle count, temperature, voltage, current, design voltage, status word,
-  serial number, manufacturer and CT label.
+  serial number, manufacturer, CT label, gauge IC, chemistry and manufacture date.
 - **Live scrolling chart** of all cell voltages in one plot. The time axis starts narrow
   and grows as data accumulates, up to a 2-hour window, then scrolls.
 - **SOC / current chart** below it — state of charge (%, left axis) and current
@@ -148,6 +148,18 @@ All numeric fields are little-endian `uint16`:
 | `0x0E` | Current (**int16**, mA) | | |
 | `0x10` | DesignVoltage (mV) | | |
 | `0x12` | StatusWord | | |
+
+Three more fields were found by dumping the raw buffer of one pack (a TI bq40z50 gauge).
+They are not in CASL's XML, so treat them as observed rather than verified across models:
+
+| Offset | Field |
+|---|---|
+| `0x4F` | DeviceName (gauge IC), `char[7]`, e.g. `bq40z50` |
+| `0x56` | DeviceChemistry, `char[4]`, e.g. `LION` |
+| `0x5C` | ManufactureDate, SBS format `(year-1980)*512 + month*32 + day` |
+
+The app shows them as *Gauge IC*, *Chemistry* and *Manufacture Date*; a field that does not
+decode to printable text or a valid date is shown as `yok`.
 
 The string offsets are self-consistent (`0x1C + 16 = 0x2C`, `0x2C + 18 = 0x3E`), which also
 confirms `Current` is signed two's-complement rather than needing the `65535 - x` fixup
